@@ -83,3 +83,15 @@ logging:
 init:
   create:
     bot: false  # 创建机器人开关
+
+
+swagger:
+  enabled: true
+
+file:
+  path: D:/bignews/
+
+
+telegram:
+  bot-token: "8210057680:AAE-rJjgG1bQpWMyPe26bKnqY52Z7q91InA"
+  channel-id: "@grayasia01"
