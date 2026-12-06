@@ -8,7 +8,7 @@ public enum CampEnum {
 
     NO(0, "无"),
     RED(1,"红营"),
-    BLUE(2,"红营")
+    BLUE(2,"蓝营")
     ;
     @Getter
     @EnumValue

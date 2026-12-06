@@ -68,6 +68,11 @@ public interface CacheKeyConstant {
     String HOME_DATA = "home_data";
 
     /**
+     * 机器人投票评论计划（Claude 定时任务生成，每分钟检查到点执行）
+     */
+    String BOT_VOTE_PLAN = "bot_vote_plan";
+
+    /**
      * 跑马灯容器
      */
     String SCROLLING_TEXT = "scrolling_text";

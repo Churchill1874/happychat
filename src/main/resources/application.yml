@@ -2,3 +2,7 @@ spring:
   profiles:
     #active: dev
     active: pro
+
+# Claude 定时任务接口的 key（/manage/claudeApi/**），从服务器环境变量 CLAUDE_API_KEY 读取，不写进代码；没配置时接口一律拒绝
+claude:
+  api-key: ${CLAUDE_API_KEY:}

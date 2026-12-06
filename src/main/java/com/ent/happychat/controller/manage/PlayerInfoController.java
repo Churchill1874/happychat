@@ -126,6 +126,9 @@ public class PlayerInfoController {
         playerInfo.setBalance(req.getBalance());
         playerInfo.setCampType(req.getCampType());
         playerInfo.setTg(req.getTg());
+        if (req.getTemper() != null) {
+            playerInfo.setTemper(req.getTemper());
+        }
 
         if (req.getLevel() == null) {
             playerInfo.setLevel(LevelEnum.LEVEL_0);

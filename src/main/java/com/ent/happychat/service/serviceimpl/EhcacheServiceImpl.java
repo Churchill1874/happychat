@@ -114,6 +114,11 @@ public class EhcacheServiceImpl implements EhcacheService {
         return cacheManager.getCache(CacheKeyConstant.HOME_DATA, String.class, HomeResp.class);
     }
 
+    @Override
+    public Cache<String, com.ent.happychat.pojo.claude.BotVotePlanItem> botVotePlanCache() {
+        return cacheManager.getCache(CacheKeyConstant.BOT_VOTE_PLAN, String.class, com.ent.happychat.pojo.claude.BotVotePlanItem.class);
+    }
+
 /*    @Override
     public Cache<String, HomeNewsResp> homeNewsCache() {
         return cacheManager.getCache(CacheKeyConstant.HOME_NEWS, String.class, HomeNewsResp.class);

@@ -11,9 +11,11 @@ import com.ent.happychat.common.exception.DataException;
 import com.ent.happychat.common.tools.TokenTools;
 import com.ent.happychat.entity.Vote;
 import com.ent.happychat.entity.VoteOption;
+import com.ent.happychat.entity.VoteParticipant;
 import com.ent.happychat.entity.VoteRecord;
 import com.ent.happychat.mapper.VoteMapper;
 import com.ent.happychat.mapper.VoteOptionMapper;
+import com.ent.happychat.mapper.VoteParticipantMapper;
 import com.ent.happychat.mapper.VoteRecordMapper;
 import com.ent.happychat.pojo.req.vote.VoteAddReq;
 import com.ent.happychat.pojo.req.vote.VoteOptionReq;
@@ -28,6 +30,7 @@ import com.ent.happychat.service.VoteService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +50,8 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
     private VoteOptionMapper voteOptionMapper;
     @Autowired
     private VoteRecordMapper voteRecordMapper;
+    @Autowired
+    private VoteParticipantMapper voteParticipantMapper;
     @Autowired
     private ViewsRecordService viewsRecordService;
     @Autowired
@@ -227,6 +232,10 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
         recordWrapper.lambda().eq(VoteRecord::getVoteId, id);
         voteRecordMapper.delete(recordWrapper);
 
+        QueryWrapper<VoteParticipant> participantWrapper = new QueryWrapper<>();
+        participantWrapper.lambda().eq(VoteParticipant::getVoteId, id);
+        voteParticipantMapper.delete(participantWrapper);
+
         QueryWrapper<VoteOption> optionWrapper = new QueryWrapper<>();
         optionWrapper.lambda().eq(VoteOption::getVoteId, id);
         voteOptionMapper.delete(optionWrapper);
@@ -243,6 +252,39 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
     @Transactional(rollbackFor = Exception.class)
     public VoteResp submit(VoteSubmitReq req, PlayerTokenResp player) {
         Vote vote = getById(req.getVoteId());
+        if (hasVoted(req.getVoteId(), player.getId())) {
+            throw new DataException("你已经投过票了，投票后不能修改");
+        }
+        doVote(vote, player.getId(), player.getName(), req.getOptionIds());
+        return detail(vote.getId(), player.getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean voteOnce(Long voteId, Long playerId, String playerName, List<Long> optionIds) {
+        if (hasVoted(voteId, playerId)) {
+            return false;
+        }
+        doVote(getById(voteId), playerId, playerName, optionIds);
+        return true;
+    }
+
+    @Override
+    public boolean hasVoted(Long voteId, Long playerId) {
+        QueryWrapper<VoteParticipant> participantWrapper = new QueryWrapper<>();
+        participantWrapper.lambda().eq(VoteParticipant::getVoteId, voteId).eq(VoteParticipant::getPlayerId, playerId);
+        if (voteParticipantMapper.selectCount(participantWrapper) > 0) {
+            return true;
+        }
+        // 兼容回填前的老数据
+        return CollectionUtils.isNotEmpty(myRecords(voteId, playerId));
+    }
+
+    /**
+     * 实际投票：每人每个投票只能投一次，不能改票
+     * 先插入参与表（唯一索引 vote_id + player_id），插入失败说明已经投过，整个事务回滚
+     */
+    private void doVote(Vote vote, Long playerId, String playerName, List<Long> optionIds) {
         if (vote == null || !Boolean.TRUE.equals(vote.getStatus())) {
             throw new DataException("投票不存在或已下架");
         }
@@ -251,7 +293,7 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
             throw new DataException("投票已截止");
         }
 
-        Set<Long> newIds = new LinkedHashSet<>(req.getOptionIds());
+        Set<Long> newIds = optionIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(optionIds);
         newIds.remove(null);
         if (newIds.isEmpty()) {
             throw new DataException("请选择投票选项");
@@ -265,44 +307,28 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
             throw new DataException("投票选项不存在，请刷新后重试");
         }
 
-        List<VoteRecord> oldRecords = myRecords(vote.getId(), player.getId());
-        Set<Long> oldIds = oldRecords.stream().map(VoteRecord::getOptionId).collect(Collectors.toSet());
-
-        if (!oldIds.equals(newIds)) {
-            // 取消的选项
-            List<Long> toRemove = oldIds.stream().filter(o -> !newIds.contains(o)).collect(Collectors.toList());
-            if (CollectionUtils.isNotEmpty(toRemove)) {
-                QueryWrapper<VoteRecord> wrapper = new QueryWrapper<>();
-                wrapper.lambda()
-                    .eq(VoteRecord::getVoteId, vote.getId())
-                    .eq(VoteRecord::getPlayerId, player.getId())
-                    .in(VoteRecord::getOptionId, toRemove);
-                voteRecordMapper.delete(wrapper);
-                toRemove.forEach(optionId -> voteOptionMapper.changeVoteCount(optionId, -1));
-            }
-
-            // 新选的选项
-            for (Long optionId : newIds) {
-                if (oldIds.contains(optionId)) {
-                    continue;
-                }
-                VoteRecord record = new VoteRecord();
-                record.setVoteId(vote.getId());
-                record.setOptionId(optionId);
-                record.setPlayerId(player.getId());
-                record.setCreateTime(now);
-                record.setCreateName(player.getName());
-                voteRecordMapper.insert(record);
-                voteOptionMapper.changeVoteCount(optionId, 1);
-            }
-
-            // 第一次投票，参与人数变化
-            if (oldIds.isEmpty()) {
-                baseMapper.recountVoterCount(vote.getId());
-            }
+        VoteParticipant participant = new VoteParticipant();
+        participant.setVoteId(vote.getId());
+        participant.setPlayerId(playerId);
+        participant.setCreateTime(now);
+        participant.setCreateName(playerName);
+        try {
+            voteParticipantMapper.insert(participant);
+        } catch (DuplicateKeyException e) {
+            throw new DataException("你已经投过票了，投票后不能修改");
         }
 
-        return detail(vote.getId(), player.getId());
+        for (Long optionId : newIds) {
+            VoteRecord record = new VoteRecord();
+            record.setVoteId(vote.getId());
+            record.setOptionId(optionId);
+            record.setPlayerId(playerId);
+            record.setCreateTime(now);
+            record.setCreateName(playerName);
+            voteRecordMapper.insert(record);
+            voteOptionMapper.changeVoteCount(optionId, 1);
+        }
+        baseMapper.recountVoterCount(vote.getId());
     }
 
     // ===================== 计数 =====================

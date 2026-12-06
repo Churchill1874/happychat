@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,6 +100,13 @@ public class VoteController {
             return R.ok(null);
         }
 
+        // 评论时间随机往前推，但不能早于投票的创建时间
+        LocalDateTime now = LocalDateTime.now();
+        long maxBackSeconds = 3600L * 6;
+        if (vote.getCreateTime() != null) {
+            maxBackSeconds = Math.max(0, Math.min(maxBackSeconds, Duration.between(vote.getCreateTime(), now).getSeconds()));
+        }
+
         List<Comment> commentList = new ArrayList<>();
         for (String content : req.getContentList()) {
             PlayerInfo playerInfo = playerInfoList.get(RandomUtil.randomInt(0, playerInfoList.size()));
@@ -110,7 +118,7 @@ public class VoteController {
             comment.setLikesCount(0);
             comment.setCommentsCount(0);
             comment.setReadStatus(false);
-            comment.setCreateTime(LocalDateTime.now().minusSeconds(RandomUtil.randomInt(0, 3600 * 6)));
+            comment.setCreateTime(now.minusSeconds(maxBackSeconds > 0 ? RandomUtil.randomLong(0, maxBackSeconds) : 0));
             comment.setCreateName(playerInfo.getName());
             commentList.add(comment);
         }

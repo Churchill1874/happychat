@@ -76,5 +76,8 @@ public class PlayerInfo extends UpdateBaseInfo implements Serializable {
     @ApiModelProperty("阵营")
     private CampEnum campType;
 
+    @ApiModelProperty("躁动值1-100（机器人评论性格，100=喷子，1=很理智）")
+    private Integer temper;
+
 
 }

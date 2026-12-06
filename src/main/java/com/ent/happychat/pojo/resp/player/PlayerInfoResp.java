@@ -69,4 +69,6 @@ public class PlayerInfoResp implements Serializable {
     private String ip;
     @ApiModelProperty("阵营")
     private CampEnum campType;
+    @ApiModelProperty("躁动值1-100（机器人）")
+    private Integer temper;
 }

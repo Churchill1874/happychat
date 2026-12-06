@@ -46,9 +46,19 @@ public interface VoteService extends IService<Vote> {
     VoteResp findByIdAndInsertRecord(String ip, Long id, Long playerId, String playerName);
 
     /**
-     * 投票 / 改票
+     * 投票：每人只能投一次，投过再提交会报错
      */
     VoteResp submit(VoteSubmitReq req, PlayerTokenResp player);
+
+    /**
+     * 机器人投票：已经投过返回 false，不做任何修改
+     */
+    boolean voteOnce(Long voteId, Long playerId, String playerName, List<Long> optionIds);
+
+    /**
+     * 是否已经投过票
+     */
+    boolean hasVoted(Long voteId, Long playerId);
 
     void increaseCommentsCount(Long id);
 

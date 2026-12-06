@@ -80,6 +80,11 @@ public interface EhcacheService {
     Cache<String, HomeResp> homeCache();
 
     /**
+     * 机器人投票评论计划
+     */
+    Cache<String, com.ent.happychat.pojo.claude.BotVotePlanItem> botVotePlanCache();
+
+    /**
      * 获取验证码 并设置每3秒的限制请求次数 和提示语
      * @param limitCount
      * @param remarks

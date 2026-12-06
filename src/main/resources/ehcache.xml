@@ -103,6 +103,18 @@
         </resources>
     </cache>-->
 
+    <!-- 机器人投票评论计划：Claude 定时任务每天生成，每分钟检查到点执行 -->
+    <cache alias="bot_vote_plan">
+        <key-type>java.lang.String</key-type>
+        <value-type>com.ent.happychat.pojo.claude.BotVotePlanItem</value-type>
+        <expiry>
+            <ttl unit="hours">48</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">1000</heap>
+        </resources>
+    </cache>
+
     <cache alias="home_data">
         <key-type>java.lang.String</key-type>
         <value-type>com.ent.happychat.pojo.resp.news.HomeResp</value-type>

@@ -1,5 +1,8 @@
 package com.ent.happychat.pojo.req.player;
 
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
+
 import com.ent.happychat.common.constant.enums.CampEnum;
 import com.ent.happychat.common.constant.enums.GenderEnum;
 import com.ent.happychat.common.constant.enums.LevelEnum;
@@ -55,6 +58,11 @@ public class PlayerInfoUpdateReq implements Serializable {
 
     @ApiModelProperty("阵营")
     private CampEnum campType;
+
+    @ApiModelProperty("躁动值1-100（机器人）")
+    @Min(value = 1, message = "躁动值最小为1")
+    @Max(value = 100, message = "躁动值最大为100")
+    private Integer temper;
 
     @ApiModelProperty("小飞机")
     private String tg;
