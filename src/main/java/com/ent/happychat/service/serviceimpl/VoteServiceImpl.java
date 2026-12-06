@@ -9,6 +9,10 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ent.happychat.common.constant.enums.ViewsEnum;
 import com.ent.happychat.common.exception.DataException;
 import com.ent.happychat.common.tools.TokenTools;
+import com.ent.happychat.entity.Comment;
+import com.ent.happychat.entity.ViewsRecord;
+import com.ent.happychat.mapper.CommentMapper;
+import com.ent.happychat.common.constant.enums.InfoEnum;
 import com.ent.happychat.entity.Vote;
 import com.ent.happychat.entity.VoteOption;
 import com.ent.happychat.entity.VoteParticipant;
@@ -52,6 +56,8 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
     private VoteRecordMapper voteRecordMapper;
     @Autowired
     private VoteParticipantMapper voteParticipantMapper;
+    @Autowired
+    private CommentMapper commentMapper;
     @Autowired
     private ViewsRecordService viewsRecordService;
     @Autowired
@@ -186,6 +192,8 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
             recordWrapper.lambda().in(VoteRecord::getOptionId, removedIds);
             voteRecordMapper.delete(recordWrapper);
             voteOptionMapper.deleteBatchIds(removedIds);
+            // 只投了被删选项的人已经没有投票记录了，参与记录也删掉，让他们可以重新投
+            voteParticipantMapper.deleteWithoutRecord(vote.getId());
             removed.forEach(o -> filesToRemove.add(o.getImagePath()));
             // 删除选项后参与人数可能变化，重新统计
             baseMapper.recountVoterCount(vote.getId());
@@ -235,6 +243,16 @@ public class VoteServiceImpl extends ServiceImpl<VoteMapper, Vote> implements Vo
         QueryWrapper<VoteParticipant> participantWrapper = new QueryWrapper<>();
         participantWrapper.lambda().eq(VoteParticipant::getVoteId, id);
         voteParticipantMapper.delete(participantWrapper);
+
+        // 该投票下的评论（只删投票类型，避免误删其它模块同 id 的评论）
+        QueryWrapper<Comment> commentWrapper = new QueryWrapper<>();
+        commentWrapper.lambda().eq(Comment::getNewsId, id).eq(Comment::getInfoType, InfoEnum.VOTE);
+        commentMapper.delete(commentWrapper);
+
+        // 该投票的浏览记录
+        QueryWrapper<ViewsRecord> viewsWrapper = new QueryWrapper<>();
+        viewsWrapper.lambda().eq(ViewsRecord::getViewsId, id).eq(ViewsRecord::getViewsType, ViewsEnum.VOTE);
+        viewsRecordService.remove(viewsWrapper);
 
         QueryWrapper<VoteOption> optionWrapper = new QueryWrapper<>();
         optionWrapper.lambda().eq(VoteOption::getVoteId, id);

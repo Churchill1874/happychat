@@ -342,6 +342,11 @@ public class BotVotePlanServiceImpl implements BotVotePlanService {
             log.warn("机器人不存在，跳过:{}", item.getPlayerId());
             return;
         }
+        Vote vote = voteService.getById(item.getVoteId());
+        if (vote == null || !Boolean.TRUE.equals(vote.getStatus())) {
+            log.info("投票已删除或下架，跳过:{}", item.getVoteId());
+            return;
+        }
 
         if (BotVotePlanItem.TYPE_ACTION.equals(item.getType())) {
             if (CollectionUtils.isNotEmpty(item.getOptionIds())) {
