@@ -1,12 +1,14 @@
 package com.ent.happychat.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ent.happychat.entity.base.BaseInfo;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 @Data
 @ApiModel("东南亚新闻")
@@ -43,6 +45,13 @@ public class SoutheastAsia extends BaseInfo implements Serializable {
 
     @ApiModelProperty("标题")
     private String title;
+
+    @ApiModelProperty("原文链接")
+    private String sourceUrl;
+
+    @ApiModelProperty("原文发布时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime publishTime;
 
 
 }

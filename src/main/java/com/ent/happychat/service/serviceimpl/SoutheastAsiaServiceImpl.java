@@ -78,7 +78,10 @@ public class SoutheastAsiaServiceImpl extends ServiceImpl<SoutheastAsiaMapper, S
             southeastAsia.setViewCount(0);
         }
         southeastAsia.setCreateTime(LocalDateTime.now());
-        southeastAsia.setCreateName(TokenTools.getAdminName());
+        //Claude定时任务等非后台登录的调用会自己传createName
+        if (StringUtils.isBlank(southeastAsia.getCreateName())) {
+            southeastAsia.setCreateName(TokenTools.getAdminName());
+        }
         save(southeastAsia);
     }
 
