@@ -11,10 +11,12 @@ import com.ent.happychat.entity.PlayerInfo;
 import com.ent.happychat.entity.Vote;
 import com.ent.happychat.pojo.req.IdBase;
 import com.ent.happychat.pojo.req.comment.BotCommentSend;
+import com.ent.happychat.pojo.req.vote.BotVoteSend;
 import com.ent.happychat.pojo.req.vote.VoteAddReq;
 import com.ent.happychat.pojo.req.vote.VotePageReq;
 import com.ent.happychat.pojo.req.vote.VoteUpdateReq;
 import com.ent.happychat.pojo.resp.vote.VoteResp;
+import com.ent.happychat.service.BotVotePlanService;
 import com.ent.happychat.service.CommentService;
 import com.ent.happychat.service.PlayerInfoService;
 import com.ent.happychat.service.VoteService;
@@ -32,6 +34,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -45,6 +48,8 @@ public class VoteController {
     private PlayerInfoService playerInfoService;
     @Autowired
     private CommentService commentService;
+    @Autowired
+    private BotVotePlanService botVotePlanService;
 
     @AdminLoginCheck
     @PostMapping("/queryPage")
@@ -129,6 +134,13 @@ public class VoteController {
         update.setCommentsCount((vote.getCommentsCount() == null ? 0 : vote.getCommentsCount()) + commentList.size());
         voteService.updateById(update);
         return R.ok(null);
+    }
+
+    @AdminLoginCheck
+    @PostMapping("/sendBotVotes")
+    @ApiOperation(value = "机器人随机投票", notes = "随机抽 机器人总数/2 到 机器人总数 个机器人随机投票，已投过的跳过")
+    public R<Map<String, Object>> sendBotVotes(@RequestBody @Valid BotVoteSend req) {
+        return R.ok(botVotePlanService.randomBotVotes(req.getId(), Boolean.TRUE.equals(req.getImmediate())));
     }
 
 }

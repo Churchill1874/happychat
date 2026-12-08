@@ -302,6 +302,104 @@ public class BotVotePlanServiceImpl implements BotVotePlanService {
         return ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(at), BEIJING);
     }
 
+    // ===================== 后台手动随机投票 =====================
+
+    @Override
+    public Map<String, Object> randomBotVotes(Long voteId, boolean immediate) {
+        VoteResp vote = voteService.detail(voteId, null);
+        if (vote == null || !Boolean.TRUE.equals(vote.getStatus())) {
+            throw new DataException("投票不存在或已下架");
+        }
+        if (vote.getDeadline() == null || !vote.getDeadline().isAfter(LocalDateTime.now())) {
+            throw new DataException("投票已截止");
+        }
+        List<VoteOption> options = vote.getOptions() == null ? new ArrayList<>() : vote.getOptions();
+        if (options.isEmpty()) {
+            throw new DataException("投票没有选项");
+        }
+
+        List<PlayerInfo> bots = new ArrayList<>(playerInfoService.allListBot());
+        if (bots.isEmpty()) {
+            throw new DataException("没有机器人账号");
+        }
+        int total = bots.size();
+        int min = (total + 1) / 2;
+        int selected = RandomUtil.randomInt(min, total + 1);
+        Collections.shuffle(bots);
+
+        // 每次随机给选项定权重（1-100），平方后差距更明显，避免票数平均
+        int[] weights = new int[options.size()];
+        for (int i = 0; i < weights.length; i++) {
+            int w = RandomUtil.randomInt(1, 11);
+            weights[i] = w * w;
+        }
+        boolean multi = Boolean.TRUE.equals(vote.getMultiSelect());
+
+        Cache<String, BotVotePlanItem> cache = ehcacheService.botVotePlanCache();
+        int voted = 0;
+        int skipped = 0;
+        for (PlayerInfo bot : bots.subList(0, selected)) {
+            if (voteService.hasVoted(vote.getId(), bot.getId())) {
+                skipped++;
+                continue;
+            }
+            int pickCount = multi && options.size() > 1 && RandomUtil.randomInt(0, 100) < 35 ? 2 : 1;
+            ArrayList<Long> ids = pickWeighted(options, weights, pickCount);
+            if (immediate) {
+                try {
+                    if (voteService.voteOnce(vote.getId(), bot.getId(), bot.getName(), ids)) {
+                        voted++;
+                    } else {
+                        skipped++;
+                    }
+                } catch (DataException e) {
+                    log.info("机器人随机投票跳过:{} voteId={} 原因:{}", bot.getName(), vote.getId(), e.getMessage());
+                    skipped++;
+                }
+            } else {
+                BotVotePlanItem item = newItem(BotVotePlanItem.TYPE_ACTION, vote.getId(), bot.getId(), false);
+                item.setOptionIds(ids);
+                cache.put(item.getId(), item);
+                voted++;
+            }
+        }
+        log.info("后台机器人随机投票 voteId={} 抽中{}人 投票/计划{}人 跳过{}人 立即={}", vote.getId(), selected, voted, skipped, immediate);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("botTotal", total);
+        result.put("selected", selected);
+        result.put("voted", voted);
+        result.put("skipped", skipped);
+        result.put("immediate", immediate);
+        return result;
+    }
+
+    /** 按权重不重复地抽 count 个选项 */
+    private ArrayList<Long> pickWeighted(List<VoteOption> options, int[] weights, int count) {
+        List<Integer> pool = new ArrayList<>();
+        for (int i = 0; i < options.size(); i++) {
+            pool.add(i);
+        }
+        ArrayList<Long> ids = new ArrayList<>();
+        while (ids.size() < count && !pool.isEmpty()) {
+            int sum = 0;
+            for (int idx : pool) {
+                sum += weights[idx];
+            }
+            int r = RandomUtil.randomInt(0, sum);
+            for (Iterator<Integer> it = pool.iterator(); it.hasNext(); ) {
+                int idx = it.next();
+                r -= weights[idx];
+                if (r < 0) {
+                    ids.add(options.get(idx).getId());
+                    it.remove();
+                    break;
+                }
+            }
+        }
+        return ids;
+    }
+
     // ===================== 执行 =====================
 
     @Override

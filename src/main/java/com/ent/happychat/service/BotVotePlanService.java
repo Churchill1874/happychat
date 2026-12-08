@@ -23,6 +23,15 @@ public interface BotVotePlanService {
     /** 缓存里还没执行的计划 */
     List<BotVotePlanItem> pending();
 
+    /**
+     * 后台手动触发：随机抽 [机器人总数/2 向上取整, 机器人总数] 个机器人给这个投票随机投票，已投过的跳过。
+     * 每次随机给各选项定一个权重，票数不会平均分布。
+     *
+     * @param immediate true 立即投；false 放进计划缓存，随机分散到北京时间今天 08:00-24:00
+     * @return selected 抽中人数、voted 本次投票/计划数、skipped 已投过跳过数
+     */
+    Map<String, Object> randomBotVotes(Long voteId, boolean immediate);
+
     /** 每分钟调用：执行到时间的计划 */
     void executeDue();
 }
