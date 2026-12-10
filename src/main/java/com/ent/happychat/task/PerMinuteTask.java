@@ -51,6 +51,8 @@ public class PerMinuteTask {
     private SocietyMapper societyMapper;
     @Autowired
     private BotVotePlanService botVotePlanService;
+    @Autowired
+    private BotCommentTaskService botCommentTaskService;
 
     /**
      * 每分钟执行定时任务
@@ -67,6 +69,13 @@ public class PerMinuteTask {
             botVotePlanService.executeDue();
         } catch (Exception e) {
             log.error("机器人投票评论计划执行异常", e);
+        }
+
+        //阵营评论：发送表里到时间的延时评论
+        try {
+            botCommentTaskService.executeDue();
+        } catch (Exception e) {
+            log.error("阵营评论延时发送异常", e);
         }
 
         //迁移临时政治新闻到正式表中

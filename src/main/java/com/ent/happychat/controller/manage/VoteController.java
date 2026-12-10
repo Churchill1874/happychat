@@ -6,16 +6,20 @@ import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.api.R;
 import com.ent.happychat.common.annotation.AdminLoginCheck;
 import com.ent.happychat.common.constant.enums.InfoEnum;
+import com.ent.happychat.entity.BotCommentTask;
 import com.ent.happychat.entity.Comment;
 import com.ent.happychat.entity.PlayerInfo;
 import com.ent.happychat.entity.Vote;
 import com.ent.happychat.pojo.req.IdBase;
 import com.ent.happychat.pojo.req.comment.BotCommentSend;
+import com.ent.happychat.common.constant.enums.CampEnum;
+import com.ent.happychat.pojo.req.vote.BotCampCommentSend;
 import com.ent.happychat.pojo.req.vote.BotVoteSend;
 import com.ent.happychat.pojo.req.vote.VoteAddReq;
 import com.ent.happychat.pojo.req.vote.VotePageReq;
 import com.ent.happychat.pojo.req.vote.VoteUpdateReq;
 import com.ent.happychat.pojo.resp.vote.VoteResp;
+import com.ent.happychat.service.BotCommentTaskService;
 import com.ent.happychat.service.BotVotePlanService;
 import com.ent.happychat.service.CommentService;
 import com.ent.happychat.service.PlayerInfoService;
@@ -33,6 +37,8 @@ import javax.validation.Valid;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,6 +56,8 @@ public class VoteController {
     private CommentService commentService;
     @Autowired
     private BotVotePlanService botVotePlanService;
+    @Autowired
+    private BotCommentTaskService botCommentTaskService;
 
     @AdminLoginCheck
     @PostMapping("/queryPage")
@@ -133,6 +141,52 @@ public class VoteController {
         update.setId(vote.getId());
         update.setCommentsCount((vote.getCommentsCount() == null ? 0 : vote.getCommentsCount()) + commentList.size());
         voteService.updateById(update);
+        return R.ok(null);
+    }
+
+    @AdminLoginCheck
+    @PostMapping("/campBots")
+    @ApiOperation(value = "红营/蓝营机器人账号列表", notes = "返回 red、blue 两组")
+    public R<Map<String, List<Map<String, Object>>>> campBots() {
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        result.put("red", new ArrayList<>());
+        result.put("blue", new ArrayList<>());
+        for (PlayerInfo bot : playerInfoService.allListBot()) {
+            String key = bot.getCampType() == CampEnum.RED ? "red" : bot.getCampType() == CampEnum.BLUE ? "blue" : null;
+            if (key == null) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", String.valueOf(bot.getId()));
+            m.put("name", bot.getName());
+            m.put("avatarPath", bot.getAvatarPath());
+            m.put("city", bot.getCity());
+            m.put("gender", bot.getGender() == null ? null : bot.getGender().getName());
+            result.get(key).add(m);
+        }
+        result.values().forEach(list -> list.sort(Comparator.comparing(m -> String.valueOf(m.get("name")))));
+        return R.ok(result);
+    }
+
+    @AdminLoginCheck
+    @PostMapping("/sendCampBotComment")
+    @ApiOperation(value = "阵营评论入延时队列", notes = "传 playerId 用该账号发，不传则在该阵营随机选一个；随机延时10-1800分钟后发送")
+    public R<BotCommentTask> sendCampBotComment(@RequestBody @Valid BotCampCommentSend req) {
+        return R.ok(botCommentTaskService.addTask(req));
+    }
+
+    @AdminLoginCheck
+    @PostMapping("/campCommentTasks")
+    @ApiOperation(value = "某个投票的阵营评论任务", notes = "id=投票id，按计划时间倒序，最多100条")
+    public R<List<BotCommentTask>> campCommentTasks(@RequestBody @Valid IdBase req) {
+        return R.ok(botCommentTaskService.listByVote(req.getId()));
+    }
+
+    @AdminLoginCheck
+    @PostMapping("/cancelCampCommentTask")
+    @ApiOperation(value = "取消一条待发送的阵营评论", notes = "id=任务id")
+    public R cancelCampCommentTask(@RequestBody @Valid IdBase req) {
+        botCommentTaskService.cancel(req.getId());
         return R.ok(null);
     }
 
