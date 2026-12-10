@@ -46,6 +46,9 @@ public class PlayerRegisterReq implements Serializable {
     @ApiModelProperty(value = "性别", required = true)
     private GenderEnum gender;
 
+    @ApiModelProperty(value = "头像编号：1-50 男生头像，51 及以后女生头像；不传则按性别给默认头像")
+    private String avatarPath;
+
     @NotBlank(message = "验证码不能为空")
     @ApiModelProperty(value = "验证码", required = true)
     private String verificationCode;

@@ -23,4 +23,19 @@ public class CheckReqTools {
         }
     }
 
+    /**
+     * 头像编号校验：前端 public/assets/avatars/{编号}.jpg
+     * 1-50 为男生头像，51 及以后为女生头像
+     */
+    public static void avatar(String avatarPath) {
+        if (avatarPath == null || !avatarPath.matches("^[1-9][0-9]{0,2}$")) {
+            throw new DataException("头像不正确");
+        }
+    }
+
+    /** 是否女生头像（编号 >= 51） */
+    public static boolean isFemaleAvatar(String avatarPath) {
+        return avatarPath != null && avatarPath.matches("^[0-9]+$") && Integer.parseInt(avatarPath) >= 51;
+    }
+
 }

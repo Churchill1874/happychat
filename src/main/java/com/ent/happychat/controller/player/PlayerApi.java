@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.api.R;
+import com.ent.happychat.common.constant.enums.GenderEnum;
 import com.ent.happychat.common.constant.enums.LevelEnum;
 import com.ent.happychat.common.constant.enums.UserStatusEnum;
 import com.ent.happychat.common.exception.AccountOrPasswordException;
@@ -134,7 +135,13 @@ public class PlayerApi {
         playerInfo.setGender(req.getGender());
         playerInfo.setLevel(LevelEnum.LEVEL_0);
         playerInfo.setStatus(UserStatusEnum.NORMAL);
-        playerInfo.setAvatarPath("1");
+        // 头像：前端选了就用选的，没选按性别给默认头像（男 1，女 51）
+        if (StringUtils.isNotBlank(req.getAvatarPath())) {
+            CheckReqTools.avatar(req.getAvatarPath());
+            playerInfo.setAvatarPath(req.getAvatarPath());
+        } else {
+            playerInfo.setAvatarPath(req.getGender() == GenderEnum.FEMALE ? "51" : "1");
+        }
         playerInfo.setBalance(BigDecimal.ZERO);
         playerInfo.setAddress(HttpTools.getAddress());
         //playerInfo.setCampType(req.getCampType());
@@ -220,6 +227,7 @@ public class PlayerApi {
         playerInfo.setPhone(req.getPhone());
         playerInfo.setEmail(req.getEmail());
         playerInfo.setSelfIntroduction(req.getSelfIntroduction());
+        CheckReqTools.avatar(req.getAvatarPath());
         playerInfo.setAvatarPath(req.getAvatarPath());
         playerInfo.setUpdateName(playerTokenResp.getName());
         playerInfo.setUpdateTime(LocalDateTime.now());
